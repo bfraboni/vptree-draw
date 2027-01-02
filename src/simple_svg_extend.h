@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <unordered_set>
+
 #include "simple_svg_1.0.0.hpp" 
 #include "cavc/polylinecombine.hpp"
 
@@ -52,11 +55,37 @@ namespace svg
     {
     public:
       typedef std::array<double, 6>  Edge;
+
+      struct EdgeHash
+      {
+          std::size_t operator()(const Edge& edge) const noexcept
+          {
+              std::hash<double> hasher;
+              std::size_t h = 0;
+              for (double v : edge)
+              {
+                  // Normalize -0.0 to +0.0 so equal IEEE-754 edges hash identically.
+                  std::size_t k = hasher(v == 0.0 ? 0.0 : v);
+                  // Golden-ratio mix constant floor(2^32 / phi) = 0x9e3779b9.
+                  h ^= k + 0x9e3779b9U + (h << 6) + (h >> 2);
+              }
+              return h;
+          }
+      };
+
+      typedef std::unordered_set<Edge, EdgeHash> EdgeSet;
          
       CavcPoly(const cavc::Polyline<double>& poly, Fill const & fill, std::vector<Edge>&_edgeBuffer, Stroke const & stroke = Stroke())
-            : Shape(fill, stroke), poly(poly), edgeBuffer(_edgeBuffer) { }
+            : Shape(fill, stroke), poly(poly), edgeBuffer(_edgeBuffer), edgeSet(nullptr) { }
+
+      CavcPoly(const cavc::Polyline<double>& poly, Fill const & fill, std::vector<Edge>&_edgeBuffer, EdgeSet& _edgeSet, Stroke const & stroke = Stroke())
+            : Shape(fill, stroke), poly(poly), edgeBuffer(_edgeBuffer), edgeSet(&_edgeSet) { }
   
-       void resetEdgeBuffer() { edgeBuffer.clear(); }
+       void resetEdgeBuffer()
+       {
+           edgeBuffer.clear();
+           if (edgeSet) edgeSet->clear();
+       }
       
         std::string toString(Layout const & layout) const
         {
@@ -72,8 +101,11 @@ namespace svg
                   
                 Edge e = { p1.x(), p1.y(), p1.bulge(), p2.x(), p2.y(), p2.bulge()};
                 Edge ee = { p2.x(), p2.y(), -p2.bulge(), p1.x(), p1.y(), -p1.bulge()};
-                if ((std::find(edgeBuffer.begin(), edgeBuffer.end(), e) == edgeBuffer.end()) && 
-                    (std::find(edgeBuffer.begin(), edgeBuffer.end(), ee) == edgeBuffer.end()))
+                bool isNewEdge = edgeSet
+                    ? (edgeSet->find(e) == edgeSet->end() && edgeSet->find(ee) == edgeSet->end())
+                    : (std::find(edgeBuffer.begin(), edgeBuffer.end(), e) == edgeBuffer.end() &&
+                       std::find(edgeBuffer.begin(), edgeBuffer.end(), ee) == edgeBuffer.end());
+                if (isNewEdge)
                 {
                     if(!p1.bulgeIsZero())
                     {
@@ -103,6 +135,7 @@ namespace svg
                     }
                 
                     edgeBuffer.push_back(e);
+                    if (edgeSet) edgeSet->insert(e);
                 }
             }
             ss << "\" ";
@@ -114,5 +147,6 @@ namespace svg
     private:
         const cavc::Polyline<double>& poly;
         std::vector<Edge> &edgeBuffer;
+        EdgeSet *edgeSet;
     };
 }

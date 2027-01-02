@@ -194,15 +194,16 @@ namespace vptree
         std::vector<cavc::Polyline<double>> holes;
     };
 
-    void draw(
+    inline void drawImpl(
         const vptree::Tree& tree, 
         int depth, 
         int node, 
         const Cell& cell,
-        std::vector<svg::CavcPoly::Edge> &edgeBuffer, 
+        std::vector<svg::CavcPoly::Edge> &edgeBuffer,
+        svg::CavcPoly::EdgeSet &edgeSet,
         svg::Document& doc, 
-        svg::Color color = svg::Color(255,76,23), 
-        bool rainbow = true
+        svg::Color color,
+        bool rainbow
     )
     {
         if(node < 0) return;
@@ -323,23 +324,38 @@ namespace vptree
             doc << svg::Circle(svg::Point(cx, cy), 4, svg::Fill(color), svg::Stroke());
 
             // draw left subtree
-            draw(tree, depth+1, n.left, inside, edgeBuffer, doc, color, rainbow);
+            drawImpl(tree, depth+1, n.left, inside, edgeBuffer, edgeSet, doc, color, rainbow);
 
             // draw right subtree
-            draw(tree, depth+1, n.right, outside, edgeBuffer, doc, color, rainbow);
+            drawImpl(tree, depth+1, n.right, outside, edgeBuffer, edgeSet, doc, color, rainbow);
 
             // draw left cell (inside)
             for(int i = 0; i < (int)inside.shape.size(); ++i)
             {
-                doc << svg::CavcPoly(inside.shape[i], svg::Fill(), edgeBuffer, svg::Stroke(2, color));
+                doc << svg::CavcPoly(inside.shape[i], svg::Fill(), edgeBuffer, edgeSet, svg::Stroke(2, color));
             }
 
             // draw right cell (outside)
             for(int i = 0; i < (int)outside.shape.size(); ++i)
             {
-                doc << svg::CavcPoly(outside.shape[i], svg::Fill(), edgeBuffer, svg::Stroke(2, color));
+                doc << svg::CavcPoly(outside.shape[i], svg::Fill(), edgeBuffer, edgeSet, svg::Stroke(2, color));
             }    
         }
+    }
+
+    void draw(
+        const vptree::Tree& tree,
+        int depth,
+        int node,
+        const Cell& cell,
+        std::vector<svg::CavcPoly::Edge> &edgeBuffer,
+        svg::Document& doc,
+        svg::Color color = svg::Color(255,76,23),
+        bool rainbow = true
+    )
+    {
+        svg::CavcPoly::EdgeSet edgeSet(edgeBuffer.begin(), edgeBuffer.end());
+        drawImpl(tree, depth, node, cell, edgeBuffer, edgeSet, doc, color, rainbow);
     }
 }
 
@@ -352,16 +368,17 @@ namespace bvptree
     };
 
     template<typename div_t>
-    void draw(
+    inline void drawImpl(
         const bvptree::Tree<div_t>& tree, 
         int depth, 
         int node, 
         const Cell& cell,
-        std::vector<svg::CavcPoly::Edge> &edgeBuffer, 
+        std::vector<svg::CavcPoly::Edge> &edgeBuffer,
+        svg::CavcPoly::EdgeSet &edgeSet,
         svg::Document& doc, 
-        svg::Color color = svg::Color(255,76,23), 
-        bool rainbow = true,
-        int linesize = 4
+        svg::Color color,
+        bool rainbow,
+        int linesize
     )
     {
         if(node < 0) return;
@@ -492,20 +509,37 @@ namespace bvptree
             // draw left cell (inside)
             for(int i = 0; i < (int)inside.shape.size(); ++i)
             {
-                doc << svg::CavcPoly(inside.shape[i], svg::Fill(), edgeBuffer, svg::Stroke(linesize, color));
+                doc << svg::CavcPoly(inside.shape[i], svg::Fill(), edgeBuffer, edgeSet, svg::Stroke(linesize, color));
             }
 
             // draw right cell (outside)
             for(int i = 0; i < (int)outside.shape.size(); ++i)
             {
-                doc << svg::CavcPoly(outside.shape[i], svg::Fill(), edgeBuffer, svg::Stroke(linesize, color));
+                doc << svg::CavcPoly(outside.shape[i], svg::Fill(), edgeBuffer, edgeSet, svg::Stroke(linesize, color));
             }    
             
             // draw left subtree
-            draw(tree, depth+1, n.left, inside, edgeBuffer, doc, color, rainbow, linesize);
+            drawImpl(tree, depth+1, n.left, inside, edgeBuffer, edgeSet, doc, color, rainbow, linesize);
 
             // draw right subtree
-            draw(tree, depth+1, n.right, outside, edgeBuffer, doc, color, rainbow, linesize);
+            drawImpl(tree, depth+1, n.right, outside, edgeBuffer, edgeSet, doc, color, rainbow, linesize);
         }
+    }
+
+    template<typename div_t>
+    void draw(
+        const bvptree::Tree<div_t>& tree,
+        int depth,
+        int node,
+        const Cell& cell,
+        std::vector<svg::CavcPoly::Edge> &edgeBuffer,
+        svg::Document& doc,
+        svg::Color color = svg::Color(255,76,23),
+        bool rainbow = true,
+        int linesize = 4
+    )
+    {
+        svg::CavcPoly::EdgeSet edgeSet(edgeBuffer.begin(), edgeBuffer.end());
+        drawImpl(tree, depth, node, cell, edgeBuffer, edgeSet, doc, color, rainbow, linesize);
     }
 }
